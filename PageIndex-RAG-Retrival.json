@@ -1,0 +1,220 @@
+{
+  "name": "PageIndex-RAG-Retrival",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "query",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -784,
+        -240
+      ],
+      "id": "8f2f4c03-737d-47f9-8bf6-8a0c627bb8a1",
+      "name": "Webhook",
+      "webhookId": "aa04ea41-9e6e-4d7e-b1b7-c3560190c9e5"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "documents",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "filename",
+              "keyValue": "={{ $json.body.filename }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        -240
+      ],
+      "id": "02eb3fa9-5d64-48c3-8f7b-7c6d2208b225",
+      "name": "Get a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "q9SXqiay1ScBsGne",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "583bb987-5a92-46dd-9e2a-e439ec34e487",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -256,
+        -240
+      ],
+      "id": "91ee7ec8-67d3-437a-bc91-e307f619800a",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pageindex.ai/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api_key",
+              "value": "your-token"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"doc_id\": \"{{ $('Get a row').item.json.doc_id }}\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $('Webhook').item.json.body.query }}\"\n    }\n  ],\n  \"stream\": false\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        16,
+        -400
+      ],
+      "id": "8e92cfb2-d8c2-499f-9d43-2274a0a76c76",
+      "name": "Retrive-Context"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "70c5b6bb-eebf-4a11-a2d2-745b7ae0d266",
+              "name": "answer",
+              "value": "={{ $('Retrive-Context').item.json.choices[0].message.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        352,
+        -400
+      ],
+      "id": "b17a6d59-c929-4393-8d93-022b76302bd8",
+      "name": "Set-Values"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        640,
+        -400
+      ],
+      "id": "03a1698a-7a62-45e3-8b94-bfe6c4a212cd",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a row": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Retrive-Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrive-Context": {
+      "main": [
+        [
+          {
+            "node": "Set-Values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set-Values": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d0a34076-b865-45f7-97a2-09717eeee9d5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3d8b5fff68799316c4740772c28d72d496e2b5a8b3655bacaf4f36e0123cf264"
+  },
+  "id": "IKldogj2iLO0arYK",
+  "tags": []
+}

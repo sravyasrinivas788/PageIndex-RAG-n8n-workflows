@@ -1,0 +1,292 @@
+{
+  "name": "PageIndex-RAG-Uploader",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "upload-pdf",
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -688,
+        -160
+      ],
+      "id": "453d6980-b342-47bd-bcba-af243f8d094b",
+      "name": "Webhook",
+      "webhookId": "8661ea8c-2187-41d5-90d3-b04d9c4b573c",
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pageindex.ai/doc/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer your-token"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data0"
+            }
+          ]
+        },
+        "options": {
+          "response": {},
+          "timeout": 300000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -432,
+        -160
+      ],
+      "id": "dee3f3fc-299f-483e-857f-2b20e603325b",
+      "name": "Upload-Document",
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "url": "=https://api.pageindex.ai/doc/{{ $('Upload-Document').item.json.doc_id }}/?type=tree",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer your-token'"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        0,
+        -160
+      ],
+      "id": "c3d9997e-8104-4e1e-aa72-c76ecba51134",
+      "name": "Status of document"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9de4844a-fd9b-4036-a569-61a5ce1219af",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        208,
+        -160
+      ],
+      "id": "d7ce8985-8bdf-431a-8504-a4044e1e4634",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        -144
+      ],
+      "id": "fda8448b-4c04-44ce-b917-6d74e8981b73",
+      "name": "Wait",
+      "webhookId": "ae805ba8-3552-4216-ae2f-71f4b400deee"
+    },
+    {
+      "parameters": {
+        "tableId": "documents",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "filename",
+              "fieldValue": "={{ $('Webhook').item.binary.data0.fileName }}"
+            },
+            {
+              "fieldId": "doc_id",
+              "fieldValue": "={{$('Upload-Document').item.json.doc_id}}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "processing"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        -160
+      ],
+      "id": "6d4cc770-017b-411c-b4b4-8796d2dc5f5d",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "q9SXqiay1ScBsGne",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "documents",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "doc_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Create a row').item.json.doc_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "completed"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        544,
+        -304
+      ],
+      "id": "9fb58ea4-8d39-4174-b4f7-4ab901fed790",
+      "name": "Update a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "q9SXqiay1ScBsGne",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Upload-Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload-Document": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status of document": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Update a row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Status of document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row": {
+      "main": [
+        [
+          {
+            "node": "Status of document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "7641b417-e764-4b0c-911c-16f0ac1ca716",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3d8b5fff68799316c4740772c28d72d496e2b5a8b3655bacaf4f36e0123cf264"
+  },
+  "id": "aEmf0l94HkAV1bpL",
+  "tags": []
+}
